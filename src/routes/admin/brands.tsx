@@ -133,10 +133,14 @@ function BrandsManager() {
                       .toLowerCase()
                       .replace(/[^a-z0-9]+/g, "-")
                       .replace(/(^-|-$)+/g, "");
-                    setEditingBrand({
-                      ...editingBrand,
-                      name,
-                      slug: editingBrand.id ? editingBrand.slug : slug,
+                    setEditingBrand((prev) => {
+                      if (!prev) return prev;
+                      const nextSlug = prev.id ? prev.slug : slug;
+                      return {
+                        ...prev,
+                        name,
+                        ...(nextSlug !== undefined ? { slug: nextSlug } : {}),
+                      };
                     });
                   }}
                   className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 outline-none"

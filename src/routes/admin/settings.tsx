@@ -3,8 +3,6 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { settingsService } from "../../services/settingsService";
 import { toast } from "sonner";
-import { Save, Plus, Trash2, Edit2 } from "lucide-react";
-import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 
 export const Route = createFileRoute("/admin/settings")({
   component: SettingsManager,
@@ -13,7 +11,6 @@ export const Route = createFileRoute("/admin/settings")({
 function SettingsManager() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("general");
-  const [deletePaymentId, setDeletePaymentId] = useState<string | null>(null);
 
   const { data: settings, isLoading: settingsLoading } = useQuery({
     queryKey: ["adminSettings"],
@@ -81,11 +78,12 @@ function SettingsManager() {
               />
             </div>
             <div>
-              <label className="block font-bold text-sm mb-2">العملة</label>
+              <label className="block font-bold text-sm mb-2">العملة (الافتراضي: ر.ي)</label>
               <input
                 type="text"
-                value={settings.currency || ""}
+                value={settings.currency || "ر.ي"}
                 onChange={(e) => updateSettingsMutation.mutate({ currency: e.target.value })}
+                placeholder="ر.ي"
                 className="w-full bg-[#F8F4EE] rounded-xl px-4 py-3 border border-border focus:ring-2 focus:ring-primary/20 outline-none"
               />
             </div>
@@ -98,6 +96,26 @@ function SettingsManager() {
                 className="w-full bg-[#F8F4EE] rounded-xl px-4 py-3 border border-border focus:ring-2 focus:ring-primary/20 outline-none"
               />
             </div>
+            <div>
+              <label className="block font-bold text-sm mb-2">معلومات التوصيل والدفع</label>
+              <textarea
+                rows={4}
+                value={settings.deliveryInfo || ""}
+                onChange={(e) => updateSettingsMutation.mutate({ deliveryInfo: e.target.value })}
+                placeholder="تفاصيل التوصيل ورسوم الشحن وطرق الدفع المتاحة..."
+                className="w-full bg-[#F8F4EE] rounded-xl px-4 py-3 border border-border focus:ring-2 focus:ring-primary/20 outline-none resize-vertical"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-sm mb-2">سياسة الاستبدال والاسترجاع</label>
+              <textarea
+                rows={4}
+                value={settings.returnPolicy || ""}
+                onChange={(e) => updateSettingsMutation.mutate({ returnPolicy: e.target.value })}
+                placeholder="شروط وأحكام الاستبدال والاسترجاع..."
+                className="w-full bg-[#F8F4EE] rounded-xl px-4 py-3 border border-border focus:ring-2 focus:ring-primary/20 outline-none resize-vertical"
+              />
+            </div>
           </div>
         )}
 
@@ -105,9 +123,9 @@ function SettingsManager() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">طرق الدفع المتاحة</h2>
-              <button className="flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-lg font-bold hover:bg-primary/20 transition-colors">
-                <Plus className="size-4" /> إضافة حساب
-              </button>
+              <p className="text-xs text-muted-foreground">
+                يمكنك تعديل بيانات الحسابات أو تفعيلها وإخفاؤها للعملاء
+              </p>
             </div>
 
             {paymentsLoading ? (
@@ -218,6 +236,17 @@ function SettingsManager() {
               />
             </div>
             <div>
+              <label className="block font-bold text-sm mb-2">رابط تيك توك</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={settings.tiktok || ""}
+                onChange={(e) => updateSettingsMutation.mutate({ tiktok: e.target.value })}
+                placeholder="https://www.tiktok.com/@..."
+                className="w-full bg-[#F8F4EE] rounded-xl px-4 py-3 border border-border focus:ring-2 focus:ring-primary/20 outline-none text-left"
+              />
+            </div>
+            <div>
               <label className="block font-bold text-sm mb-2">البريد الإلكتروني</label>
               <input
                 type="email"
@@ -283,14 +312,6 @@ function SettingsManager() {
           </div>
         )}
       </div>
-
-      <ConfirmDialog
-        isOpen={!!deletePaymentId}
-        title="حذف وسيلة الدفع"
-        message="هل أنت متأكد من حذف حساب الدفع هذا؟"
-        onConfirm={() => setDeletePaymentId(null)}
-        onCancel={() => setDeletePaymentId(null)}
-      />
     </div>
   );
 }

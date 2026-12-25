@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Save, X } from "lucide-react";
+import { Save } from "lucide-react";
 import { ImageUpload } from "../../../components/admin/ImageUpload";
 import { productService } from "../../../services/productService";
 import { brandService } from "../../../services/brandService";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { ProductCategory } from "../../../types/admin";
 
 export const Route = createFileRoute("/admin/products/new")({
   component: ProductForm,
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/admin/products/new")({
 
 function ProductForm() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: brands = [] } = useQuery({
     queryKey: ["adminBrands"],
     queryFn: brandService.getAll,
@@ -28,6 +30,12 @@ function ProductForm() {
     quantity: 1,
     type: "loleta" as "loleta" | "care",
     brandId: "",
+    category: "" as ProductCategory | "",
+    size: "",
+    ingredients: "",
+    benefits: "",
+    usageMethod: "",
+    suitableFor: "",
     isNew: false,
     isBestseller: false,
     showInFeatured: false,
@@ -48,10 +56,13 @@ function ProductForm() {
 
     setIsSaving(true);
     try {
+      const { category, ...rest } = formData;
       await productService.create({
-        ...formData,
+        ...rest,
+        ...(category ? { category } : {}),
         additionalImages: [],
       });
+      await queryClient.invalidateQueries({ queryKey: ["adminProducts"] });
       toast.success("تم إضافة المنتج بنجاح");
       navigate({ to: "/admin/products" });
     } catch (err) {
@@ -115,7 +126,7 @@ function ProductForm() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-bold mb-2">السعر (ريال)</label>
+                  <label className="block text-sm font-bold mb-2">السعر (ريال يمني - ر.ي)</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -163,16 +174,36 @@ function ProductForm() {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-bold mb-2">التصنيف</label>
-                <select
-                  value={formData.type}
-                  onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
-                  className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none"
-                >
-                  <option value="loleta">منتجات لوليتا</option>
-                  <option value="care">منتجات العناية (شركات)</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-bold mb-2">التصنيف</label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
+                    className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none"
+                  >
+                    <option value="loleta">منتجات لوليتا</option>
+                    <option value="care">منتجات العناية (شركات)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold mb-2">القسم</label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) =>
+                      setFormData({ ...formData, category: e.target.value as ProductCategory | "" })
+                    }
+                    className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none"
+                  >
+                    <option value="">اختر القسم...</option>
+                    <option value="skincare">العناية بالبشرة</option>
+                    <option value="haircare">العناية بالشعر</option>
+                    <option value="bodycare">العناية بالجسم</option>
+                    <option value="natural">المنتجات الطبيعية</option>
+                    <option value="brands">العلامات التجارية</option>
+                  </select>
+                </div>
               </div>
 
               {formData.type === "care" && (
@@ -195,6 +226,70 @@ function ProductForm() {
             </div>
 
             <div className="bg-white p-6 rounded-2xl border border-border shadow-sm space-y-4">
+              <h2 className="text-lg font-bold border-b border-border pb-2">
+                تفاصيل العناية والمواصفات
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-bold mb-2">الحجم أو السعة</label>
+                  <input
+                    type="text"
+                    value={formData.size}
+                    onChange={(e) => setFormData({ ...formData, size: e.target.value })}
+                    placeholder="مثال: 250 مل / 500 جم"
+                    className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold mb-2">
+                    مناسب لـ (نوع البشرة أو الشعر)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.suitableFor}
+                    onChange={(e) => setFormData({ ...formData, suitableFor: e.target.value })}
+                    placeholder="مثال: جميع أنواع البشرة، الشعر الجاف..."
+                    className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold mb-2">المكونات</label>
+                <textarea
+                  rows={2}
+                  value={formData.ingredients}
+                  onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
+                  placeholder="أدخل المكونات الرئيسية للمنتج..."
+                  className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none resize-vertical"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold mb-2">الفوائد المثبتة والمناسبة</label>
+                <textarea
+                  rows={3}
+                  value={formData.benefits}
+                  onChange={(e) => setFormData({ ...formData, benefits: e.target.value })}
+                  placeholder="أدخل فوائد المنتج..."
+                  className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none resize-vertical"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold mb-2">طريقة الاستخدام</label>
+                <textarea
+                  rows={3}
+                  value={formData.usageMethod}
+                  onChange={(e) => setFormData({ ...formData, usageMethod: e.target.value })}
+                  placeholder="أدخل خطوات أو طريقة استخدام المنتج..."
+                  className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/20 outline-none resize-vertical"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-border shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <h2 className="text-lg font-bold">العروض</h2>
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -211,7 +306,9 @@ function ProductForm() {
               {formData.hasOffer && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-bold mb-2">السعر قبل الخصم</label>
+                    <label className="block text-sm font-bold mb-2">
+                      السعر قبل الخصم (ريال يمني - ر.ي)
+                    </label>
                     <input
                       type="text"
                       inputMode="numeric"

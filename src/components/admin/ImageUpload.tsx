@@ -10,6 +10,10 @@ interface ImageUploadProps {
   className?: string;
 }
 
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const ALLOWED_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp"]);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+
 export function ImageUpload({ value, onChange, label = "صورة", className = "" }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -23,19 +27,25 @@ export function ImageUpload({ value, onChange, label = "صورة", className = "
   };
 
   const handleFile = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      toast.error("يرجى رفع ملف صورة صالح");
+    const fileExt = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const mimeType = file.type.toLowerCase();
+
+    if (
+      mimeType === "image/svg+xml" ||
+      !ALLOWED_IMAGE_TYPES.has(mimeType) ||
+      !ALLOWED_IMAGE_EXTENSIONS.has(fileExt)
+    ) {
+      toast.error("يرجى رفع صورة بصيغة PNG أو JPG أو WEBP فقط");
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
       toast.error("حجم الصورة يجب أن يكون أقل من 5 ميجابايت");
       return;
     }
 
     try {
       setIsUploading(true);
-      const fileExt = file.name.split(".").pop();
       const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
       const filePath = `uploads/${fileName}`;
 
@@ -133,7 +143,7 @@ export function ImageUpload({ value, onChange, label = "صورة", className = "
         type="file"
         ref={inputRef}
         onChange={handleFileChange}
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
         className="hidden"
         disabled={isUploading}
       />

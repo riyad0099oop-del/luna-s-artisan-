@@ -21,14 +21,24 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-// Helper to parse localized price strings like "??? ????" to numbers
+// Helper to parse localized price strings like "١٥٠٠ ر.ي" to numbers
 const parsePrice = (priceStr: string): number => {
   // Convert Arabic numerals to English numerals
-  const englishStr = priceStr.replace(/[?-?]/g, (d) => "0123456789"["??????????".indexOf(d)]);
-  // Extract the number
-  const match = englishStr.match(/\d+/);
-  return match ? parseInt(match[0], 10) : 0;
+  const englishStr = priceStr.replace(
+    /[٠-٩]/g,
+    (d) => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(d)] ?? d,
+  );
+  // Extract the number (handling thousand separators)
+  const match = englishStr.replace(/[,،\s]/g, "").match(/\d+(?:\.\d+)?/);
+  return match ? parseFloat(match[0]) : 0;
 };
+
+export const formatPrice = (price: number | string, currency = "ر.ي"): string => {
+  const numericPrice = typeof price === "number" ? price : parsePrice(price);
+  return `${numericPrice.toLocaleString("en-US")} ${currency}`;
+};
+
+const getCartItemKey = (product: Product): string => product.id || product.name;
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -59,17 +69,20 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const closeCart = () => setIsCartOpen(false);
 
   const addToCart = (product: Product) => {
+    const key = getCartItemKey(product);
     setItems((prev) => {
-      const existing = prev.find((item) => item.product.name === product.name);
+      const existing = prev.find((item) => getCartItemKey(item.product) === key);
       if (existing) {
         return prev.map((item) =>
-          item.product.name === product.name ? { ...item, quantity: item.quantity + 1 } : item,
+          getCartItemKey(item.product) === key
+            ? { ...item, quantity: item.quantity + 1 }
+            : item,
         );
       }
       return [...prev, { product, quantity: 1 }];
     });
 
-    toast.success("??? ????? ?????? ??? ?????", {
+    toast.success("تمت إضافة المنتج إلى السلة", {
       style: {
         background: "#F8F4EE",
         color: "#9E3443",
@@ -82,20 +95,31 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
-  const removeFromCart = (productName: string) => {
-    setItems((prev) => prev.filter((item) => item.product.name !== productName));
+  const removeFromCart = (productKey: string) => {
+    setItems((prev) => {
+      const hasKeyMatch = prev.some((item) => getCartItemKey(item.product) === productKey);
+      return prev.filter((item) =>
+        hasKeyMatch
+          ? getCartItemKey(item.product) !== productKey
+          : item.product.name !== productKey,
+      );
+    });
   };
 
-  const updateQuantity = (productName: string, delta: number) => {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.product.name === productName) {
+  const updateQuantity = (productKey: string, delta: number) => {
+    setItems((prev) => {
+      const hasKeyMatch = prev.some((item) => getCartItemKey(item.product) === productKey);
+      return prev.map((item) => {
+        const isMatch = hasKeyMatch
+          ? getCartItemKey(item.product) === productKey
+          : item.product.name === productKey;
+        if (isMatch) {
           const newQ = item.quantity + delta;
           return { ...item, quantity: newQ > 0 ? newQ : 1 };
         }
         return item;
-      }),
-    );
+      });
+    });
   };
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);

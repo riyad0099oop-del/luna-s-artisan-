@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Edit2, Trash2, Tag, AlertCircle } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, Tag, AlertCircle, Check, X, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { productService } from "../../../services/productService";
 import { ConfirmDialog } from "../../../components/admin/ConfirmDialog";
@@ -20,6 +20,10 @@ function ProductsList() {
   const [filterType, setFilterType] = useState("all");
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
+  const [priceDraft, setPriceDraft] = useState<string>("");
+  const [editingStockId, setEditingStockId] = useState<string | null>(null);
+  const [stockDraft, setStockDraft] = useState<string>("");
 
   const deleteMutation = useMutation({
     mutationFn: productService.delete,
@@ -29,6 +33,48 @@ function ProductsList() {
       setDeleteId(null);
     },
   });
+
+  const quickUpdateMutation = useMutation({
+    mutationFn: ({ id, updates }: { id: string; updates: { price?: number; quantity?: number; isVisible?: boolean } }) =>
+      productService.update(id, updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["adminProducts"] });
+      toast.success("تم تحديث المنتج بنجاح");
+      setEditingPriceId(null);
+      setEditingStockId(null);
+    },
+    onError: () => {
+      toast.error("حدث خطأ أثناء التحديث");
+    },
+  });
+
+  const startPriceEdit = (id: string, currentPrice: number) => {
+    setEditingPriceId(id);
+    setPriceDraft(String(currentPrice));
+  };
+
+  const savePriceEdit = (id: string) => {
+    const parsed = Number(priceDraft);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      toast.error("الرجاء إدخال سعر صحيح أكبر من صفر");
+      return;
+    }
+    quickUpdateMutation.mutate({ id, updates: { price: parsed } });
+  };
+
+  const startStockEdit = (id: string, currentQty: number) => {
+    setEditingStockId(id);
+    setStockDraft(String(currentQty));
+  };
+
+  const saveStockEdit = (id: string) => {
+    const parsed = Number(stockDraft);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      toast.error("الرجاء إدخال كمية صحيحة");
+      return;
+    }
+    quickUpdateMutation.mutate({ id, updates: { quantity: Math.floor(parsed) } });
+  };
 
   const filteredProducts = products.filter((p) => {
     const matchesSearch = p.name.includes(search) || p.slug.includes(search);
@@ -131,22 +177,131 @@ function ProductsList() {
                         </span>
                       )}
                     </td>
-                    <td className="p-4 font-bold">{product.price} ريال</td>
-                    <td className="p-4">
-                      {product.quantity > 0 ? (
-                        <span className="font-bold">{product.quantity}</span>
+                    <td className="p-4 font-bold">
+                      {editingPriceId === product.id ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={priceDraft}
+                            onChange={(e) => setPriceDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") savePriceEdit(product.id);
+                              if (e.key === "Escape") setEditingPriceId(null);
+                            }}
+                            className="w-24 bg-white border border-primary rounded-lg px-2 py-1 text-left text-sm outline-none"
+                            dir="ltr"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => savePriceEdit(product.id)}
+                            disabled={quickUpdateMutation.isPending}
+                            className="p-1 text-green-600 hover:bg-green-50 rounded"
+                            title="حفظ السعر"
+                          >
+                            <Check className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPriceId(null)}
+                            className="p-1 text-muted-foreground hover:bg-muted rounded"
+                            title="إلغاء"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        </div>
                       ) : (
-                        <span className="text-red-500 font-bold flex items-center gap-1 text-xs">
-                          <AlertCircle className="size-3" /> نافد
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => startPriceEdit(product.id, product.price)}
+                          className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
+                          title="انقر لتعديل السعر سريعاً"
+                        >
+                          <span>{product.price.toLocaleString()} ر.ي</span>
+                          <Edit2 className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
                       )}
                     </td>
                     <td className="p-4">
-                      {product.isVisible ? (
-                        <span className="text-green-600 font-bold text-xs">ظاهر</span>
+                      {editingStockId === product.id ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={stockDraft}
+                            onChange={(e) => setStockDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") saveStockEdit(product.id);
+                              if (e.key === "Escape") setEditingStockId(null);
+                            }}
+                            className="w-16 bg-white border border-primary rounded-lg px-2 py-1 text-left text-sm outline-none"
+                            dir="ltr"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => saveStockEdit(product.id)}
+                            disabled={quickUpdateMutation.isPending}
+                            className="p-1 text-green-600 hover:bg-green-50 rounded"
+                            title="حفظ الكمية"
+                          >
+                            <Check className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingStockId(null)}
+                            className="p-1 text-muted-foreground hover:bg-muted rounded"
+                            title="إلغاء"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        </div>
                       ) : (
-                        <span className="text-muted-foreground font-bold text-xs">مخفي</span>
+                        <button
+                          type="button"
+                          onClick={() => startStockEdit(product.id, product.quantity)}
+                          className="inline-flex items-center gap-1.5 hover:text-primary transition-colors group"
+                          title="انقر لتعديل المخزون سريعاً"
+                        >
+                          {product.quantity > 0 ? (
+                            <span className="font-bold">{product.quantity}</span>
+                          ) : (
+                            <span className="text-red-500 font-bold flex items-center gap-1 text-xs">
+                              <AlertCircle className="size-3" /> نافد
+                            </span>
+                          )}
+                          <Edit2 className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
                       )}
+                    </td>
+                    <td className="p-4">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          quickUpdateMutation.mutate({
+                            id: product.id,
+                            updates: { isVisible: !product.isVisible },
+                          })
+                        }
+                        disabled={quickUpdateMutation.isPending}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-colors ${
+                          product.isVisible
+                            ? "bg-green-50 text-green-700 hover:bg-green-100"
+                            : "bg-muted text-muted-foreground hover:bg-muted/80"
+                        }`}
+                        title="انقر لتبديل الظهور"
+                      >
+                        {product.isVisible ? (
+                          <>
+                            <Eye className="size-3.5" /> ظاهر
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="size-3.5" /> مخفي
+                          </>
+                        )}
+                      </button>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">

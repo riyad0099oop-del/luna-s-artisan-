@@ -1,23 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { useCart } from "@/context/CartContext";
+import { useCart, formatPrice } from "@/context/CartContext";
+import { useQuery } from "@tanstack/react-query";
+import { settingsService, formatWhatsAppDigits } from "@/services/settingsService";
+import { branchService } from "@/services/branchService";
 import { motion, AnimatePresence } from "motion/react";
 import { toast } from "sonner";
 import {
   MapPin,
   Store,
-  ChevronRight,
   CheckCircle2,
   Copy,
   ShoppingBag,
   Edit2,
   Wallet,
   User,
-  Phone,
   FileText,
-  CreditCard,
   Receipt,
   Navigation,
+  MessageCircle,
 } from "lucide-react";
 
 export const Route = createFileRoute("/checkout")({
@@ -31,10 +32,14 @@ interface CheckoutData {
   };
   delivery: {
     method: "home_delivery" | "store_pickup" | null;
+    address: string;
     latitude: number | null;
     longitude: number | null;
+    branchId: string;
   };
   payment: {
+    methodId: string;
+    methodName: string;
     transferReference: string;
   };
   notes: string;
@@ -49,24 +54,65 @@ const STEPS = [
 
 function CheckoutPage() {
   const navigate = useNavigate();
-  const { items, subtotal, totalItems } = useCart();
-
-  // Redirect if cart is empty
-  useEffect(() => {
-    if (items.length === 0) {
-      navigate({ to: "/" });
-    }
-  }, [items, navigate]);
+  const { items, subtotal, totalItems, removeFromCart } = useCart();
 
   const [step, setStep] = useState(1);
   const [data, setData] = useState<CheckoutData>({
     customer: { name: "", phone: "" },
-    delivery: { method: null, latitude: null, longitude: null },
-    payment: { transferReference: "" },
+    delivery: {
+      method: null,
+      address: "",
+      latitude: null,
+      longitude: null,
+      branchId: "",
+    },
+    payment: { methodId: "", methodName: "", transferReference: "" },
     notes: "",
   });
   const [isLocating, setIsLocating] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
+
+  const { data: settings } = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: settingsService.getStoreSettings,
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+  });
+
+  const { data: paymentMethods = [], isLoading: isPaymentLoading } = useQuery({
+    queryKey: ["payment-methods"],
+    queryFn: settingsService.getPaymentMethods,
+  });
+
+  const { data: branches = [], isLoading: isBranchesLoading } = useQuery({
+    queryKey: ["branches"],
+    queryFn: branchService.getAll,
+  });
+
+  const visibleBranches = branches.filter((b) => b.isVisible !== false);
+  const visiblePaymentMethods = paymentMethods.filter((m) => m.isVisible !== false);
+  const currency = settings?.currency || "ر.ي";
+
+  // Redirect if cart is empty (unless order was just submitted)
+  useEffect(() => {
+    if (items.length === 0 && !isSuccess) {
+      navigate({ to: "/" });
+    }
+  }, [items, isSuccess, navigate]);
+
+  // Auto-select single branch if store_pickup is chosen
+  useEffect(() => {
+    const onlyBranch = visibleBranches[0];
+    if (
+      data.delivery.method === "store_pickup" &&
+      !data.delivery.branchId &&
+      visibleBranches.length === 1 &&
+      onlyBranch
+    ) {
+      updateData("delivery", "branchId", onlyBranch.id);
+    }
+  }, [data.delivery.method, data.delivery.branchId, visibleBranches]);
 
   const updateData = (section: keyof CheckoutData, field: string, value: any) => {
     setData((prev) => ({
@@ -78,8 +124,9 @@ function CheckoutPage() {
     }));
   };
 
+  const selectedBranch = visibleBranches.find((b) => b.id === data.delivery.branchId);
+
   const handleNext = () => {
-    // Validation
     if (step === 1) {
       if (!data.customer.name.trim()) {
         toast.error("يرجى إدخال الاسم", { style: { fontFamily: "Tajawal" } });
@@ -98,11 +145,27 @@ function CheckoutPage() {
       }
       if (
         data.delivery.method === "home_delivery" &&
+        !data.delivery.address.trim() &&
         (!data.delivery.latitude || !data.delivery.longitude)
       ) {
-        toast.error("يرجى تحديد موقعك للتوصيل للمنزل", { style: { fontFamily: "Tajawal" } });
+        toast.error("يرجى كتابة العنوان أو تحديد موقعك للتوصيل", {
+          style: { fontFamily: "Tajawal" },
+        });
         return;
       }
+      if (
+        data.delivery.method === "store_pickup" &&
+        visibleBranches.length > 0 &&
+        !data.delivery.branchId
+      ) {
+        toast.error("يرجى اختيار الفرع للاستلام", { style: { fontFamily: "Tajawal" } });
+        return;
+      }
+    }
+
+    if (step === 3 && visiblePaymentMethods.length > 0 && !data.payment.methodId) {
+      toast.error("يرجى اختيار وسيلة الدفع", { style: { fontFamily: "Tajawal" } });
+      return;
     }
 
     if (step < 4) {
@@ -137,16 +200,18 @@ function CheckoutPage() {
             },
           });
         },
-        (error) => {
+        () => {
           setIsLocating(false);
-          toast.error("تعذر تحديد الموقع، يرجى التأكد من صلاحيات الموقع", {
+          toast.error("تعذر تحديد الموقع، يمكنك كتابة العنوان يدوياً", {
             style: { fontFamily: "Tajawal" },
           });
         },
       );
     } else {
       setIsLocating(false);
-      toast.error("الموقع غير مدعوم في متصفحك", { style: { fontFamily: "Tajawal" } });
+      toast.error("الموقع غير مدعوم في متصفحك، يرجى كتابة العنوان يدوياً", {
+        style: { fontFamily: "Tajawal" },
+      });
     }
   };
 
@@ -164,10 +229,75 @@ function CheckoutPage() {
     });
   };
 
+  const buildOrderSummaryText = () => {
+    const itemLines = items.map((item, idx) => {
+      const sizeStr = item.product.size ? ` (${item.product.size})` : "";
+      const unitPrice = formatPrice(item.product.price, currency);
+      return `${idx + 1}. ${item.product.name}${sizeStr} — الكمية: ${item.quantity} × ${unitPrice}`;
+    });
+
+    const deliveryLines: string[] = [];
+    if (data.delivery.method === "home_delivery") {
+      deliveryLines.push("طريقة الاستلام: توصيل للمنزل");
+      if (data.delivery.address.trim()) {
+        deliveryLines.push(`العنوان: ${data.delivery.address.trim()}`);
+      }
+      if (data.delivery.latitude && data.delivery.longitude) {
+        deliveryLines.push(
+          `الموقع على الخريطة: https://maps.google.com/?q=${data.delivery.latitude},${data.delivery.longitude}`,
+        );
+      }
+    } else {
+      deliveryLines.push("طريقة الاستلام: استلام من المحل");
+      if (selectedBranch) {
+        deliveryLines.push(
+          `الفرع: ${selectedBranch.name}${selectedBranch.city ? ` (${selectedBranch.city})` : ""}`,
+        );
+      }
+    }
+
+    const lines = [
+      `طلب جديد من ${settings?.storeName || "متجر لوليتا"}`,
+      "",
+      "المنتجات:",
+      ...itemLines,
+      "",
+      `عدد القطع: ${totalItems}`,
+      `الإجمالي: ${formatPrice(subtotal, currency)}`,
+      "",
+      "بيانات العميل:",
+      `الاسم: ${data.customer.name.trim()}`,
+      `الهاتف: ${data.customer.phone.trim()}`,
+      "",
+      ...deliveryLines,
+      "",
+      `طريقة الدفع: ${data.payment.methodName || "تحويل / دفع عند التنسيق"}`,
+      ...(data.payment.transferReference.trim()
+        ? [`رقم الحوالة / المرجع: ${data.payment.transferReference.trim()}`]
+        : []),
+      ...(data.notes.trim() ? ["", `ملاحظات: ${data.notes.trim()}`] : []),
+    ];
+
+    return lines.join("\n");
+  };
+
   const handleConfirmOrder = () => {
-    // In a real app, send data to backend or prepare WhatsApp link here
-    console.log("Order Data ready to be sent:", data, items);
+    const cleanWhatsapp = formatWhatsAppDigits(settings?.whatsapp);
+    if (!cleanWhatsapp) {
+      toast.error("تعذر العثور على رقم واتساب المتجر، يرجى المحاولة لاحقاً", {
+        style: { fontFamily: "Tajawal" },
+      });
+      return;
+    }
+
+    const summary = buildOrderSummaryText();
+    const url = `https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(summary)}`;
+    setWhatsappUrl(url);
+    window.open(url, "_blank", "noopener,noreferrer");
+
+    const keysToRemove = items.map((item) => item.product.id || item.product.name);
     setIsSuccess(true);
+    keysToRemove.forEach((key) => removeFromCart(key));
   };
 
   if (isSuccess) {
@@ -184,16 +314,30 @@ function CheckoutPage() {
           <div className="w-20 h-20 bg-[#F3E4E2] text-primary rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 className="size-10" />
           </div>
-          <h2 className="text-2xl font-bold mb-4">طلبك جاهز للإرسال!</h2>
+          <h2 className="text-2xl font-bold mb-3">تم إرسال طلبك بنجاح!</h2>
           <p className="text-muted-foreground mb-8">
-            تم تجهيز طلبك بنجاح، سيتم ربط هذه الخطوة لاحقاً لإرسال الطلب عبر الواتساب.
+            تم فتح محادثة واتساب مع تفاصيل طلبك. إذا لم تفتح النافذة تلقائياً يمكنك الضغط على الزر أدناه.
           </p>
-          <button
-            onClick={() => navigate({ to: "/" })}
-            className="bg-primary text-white px-8 py-3 rounded-full font-bold shadow-md hover:bg-primary-deep w-full transition-all"
-          >
-            العودة للرئيسية
-          </button>
+          <div className="space-y-3">
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 bg-[#6E7B44] text-white px-8 py-3 rounded-full font-bold shadow-md hover:bg-[#5A6636] w-full transition-all"
+              >
+                <MessageCircle className="size-5" />
+                فتح محادثة واتساب
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/" })}
+              className="bg-primary text-white px-8 py-3 rounded-full font-bold shadow-md hover:bg-primary-deep w-full transition-all"
+            >
+              العودة للرئيسية
+            </button>
+          </div>
         </motion.div>
       </div>
     );
@@ -268,7 +412,7 @@ function CheckoutPage() {
                       type="tel"
                       value={data.customer.phone}
                       onChange={(e) => updateData("customer", "phone", e.target.value)}
-                      placeholder="05X XXX XXXX"
+                      placeholder="77X XXX XXX"
                       dir="ltr"
                       className="w-full bg-[#F8F4EE] border border-border rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-right"
                     />
@@ -294,6 +438,7 @@ function CheckoutPage() {
                   <p className="font-bold text-foreground mb-4">كيف ترغبين في استلام طلبك؟</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <button
+                      type="button"
                       onClick={() => updateData("delivery", "method", "home_delivery")}
                       className={`flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all ${
                         data.delivery.method === "home_delivery"
@@ -306,6 +451,7 @@ function CheckoutPage() {
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => updateData("delivery", "method", "store_pickup")}
                       className={`flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all ${
                         data.delivery.method === "store_pickup"
@@ -327,32 +473,104 @@ function CheckoutPage() {
                       exit={{ opacity: 0, height: 0 }}
                       className="overflow-hidden"
                     >
+                      <div className="bg-[#F8F4EE] rounded-2xl p-6 border border-border space-y-4">
+                        <div>
+                          <label className="block text-sm font-bold text-foreground mb-2">
+                            المدينة والعنوان التفصيلي
+                          </label>
+                          <input
+                            type="text"
+                            value={data.delivery.address}
+                            onChange={(e) => updateData("delivery", "address", e.target.value)}
+                            placeholder="مثال: صنعاء - شارع حدة - جوار..."
+                            className="w-full bg-white border border-border rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                          />
+                        </div>
+
+                        <div>
+                          <h3 className="font-bold mb-2 text-sm flex items-center gap-2">
+                            <Navigation className="size-4 text-primary" />
+                            أو تحديد الموقع الجغرافي (اختياري مع العنوان)
+                          </h3>
+                          {data.delivery.latitude ? (
+                            <div className="flex items-center justify-between bg-white p-3.5 rounded-xl border border-border">
+                              <div className="flex items-center gap-2 text-green-600">
+                                <CheckCircle2 className="size-5" />
+                                <span className="font-bold text-sm">تم تحديد الموقع بنجاح</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleGetLocation}
+                                className="text-sm font-bold text-primary hover:underline"
+                              >
+                                تحديث الموقع
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleGetLocation}
+                              disabled={isLocating}
+                              className="w-full bg-white border border-border text-foreground py-3 rounded-xl font-bold shadow-sm hover:border-primary/50 transition-all flex items-center justify-center gap-2 text-sm"
+                            >
+                              {isLocating ? "جاري تحديد الموقع..." : "تحديد موقعي الآن"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {data.delivery.method === "store_pickup" && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden"
+                    >
                       <div className="bg-[#F8F4EE] rounded-2xl p-6 border border-border">
                         <h3 className="font-bold mb-4 flex items-center gap-2">
-                          <Navigation className="size-5 text-primary" />
-                          الموقع الجغرافي
+                          <Store className="size-5 text-primary" />
+                          اختاري الفرع للاستلام
                         </h3>
-                        {data.delivery.latitude ? (
-                          <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-border">
-                            <div className="flex items-center gap-3 text-green-600">
-                              <CheckCircle2 className="size-5" />
-                              <span className="font-bold">تم تحديد الموقع بنجاح</span>
-                            </div>
-                            <button
-                              onClick={handleGetLocation}
-                              className="text-sm font-bold text-primary hover:underline"
-                            >
-                              تحديث الموقع
-                            </button>
-                          </div>
+                        {isBranchesLoading ? (
+                          <p className="text-sm text-muted-foreground">جاري تحميل الفروع...</p>
+                        ) : visibleBranches.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">
+                            سيتم التنسيق معك عبر واتساب لتحديد موقع الاستلام المناسب.
+                          </p>
                         ) : (
-                          <button
-                            onClick={handleGetLocation}
-                            disabled={isLocating}
-                            className="w-full bg-white border border-border text-foreground py-3 rounded-xl font-bold shadow-sm hover:border-primary/50 transition-all flex items-center justify-center gap-2"
-                          >
-                            {isLocating ? "جاري تحديد الموقع..." : "تحديد موقعي الآن"}
-                          </button>
+                          <div className="space-y-3">
+                            {visibleBranches.map((branch) => {
+                              const selected = data.delivery.branchId === branch.id;
+                              return (
+                                <button
+                                  key={branch.id}
+                                  type="button"
+                                  onClick={() => updateData("delivery", "branchId", branch.id)}
+                                  className={`w-full text-right p-4 rounded-xl border-2 transition-all ${
+                                    selected
+                                      ? "border-primary bg-white shadow-sm"
+                                      : "border-border bg-white/70 hover:bg-white"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-foreground">{branch.name}</span>
+                                    {branch.city && (
+                                      <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
+                                        {branch.city}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {branch.address && (
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                      {branch.address}
+                                    </p>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
                     </motion.div>
@@ -389,94 +607,92 @@ function CheckoutPage() {
                   <h2 className="text-2xl font-bold">الدفع</h2>
                 </div>
 
-                <div className="space-y-6 mb-8">
-                  {/* Kuraimi Card */}
-                  <div className="bg-[#F8F4EE] rounded-2xl p-5 border border-border shadow-sm">
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-14 h-14 rounded-xl flex items-center justify-center border border-border shrink-0 overflow-hidden shadow-sm">
-                        <img
-                          src="/kuraimi.jpg"
-                          alt="بنك الكريمي"
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.style.display = "none";
-                            e.currentTarget.nextElementSibling?.classList.remove("hidden");
-                          }}
-                        />
-                        <CreditCard className="size-6 text-primary hidden" />
-                      </div>
-                      <h3 className="font-bold text-lg">بنك الكريمي</h3>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-border">
-                        <div>
-                          <p className="text-xs text-muted-foreground mb-1">حساب يمني</p>
-                          <p className="font-bold" dir="ltr">
-                            3002115602
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => handleCopy("3002115602")}
-                          className="flex items-center gap-2 text-sm text-primary font-bold bg-primary/5 px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
-                        >
-                          <Copy className="size-4" />
-                          نسخ
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-border">
-                        <div>
-                          <p className="text-xs text-muted-foreground mb-1">حساب سعودي</p>
-                          <p className="font-bold" dir="ltr">
-                            3102006916
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => handleCopy("3102006916")}
-                          className="flex items-center gap-2 text-sm text-primary font-bold bg-primary/5 px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
-                        >
-                          <Copy className="size-4" />
-                          نسخ
-                        </button>
-                      </div>
-                    </div>
+                {isPaymentLoading ? (
+                  <div className="py-10 text-center text-muted-foreground">
+                    جاري تحميل وسائل الدفع...
                   </div>
-
-                  {/* Jeep Card */}
-                  <div className="bg-[#F8F4EE] rounded-2xl p-5 border border-border shadow-sm">
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-14 h-14 rounded-xl flex items-center justify-center border border-border shrink-0 overflow-hidden shadow-sm bg-white">
-                        <img
-                          src="/jeep.jpg"
-                          alt="جيب"
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.style.display = "none";
-                            e.currentTarget.nextElementSibling?.classList.remove("hidden");
-                          }}
-                        />
-                        <Wallet className="size-6 text-primary hidden" />
-                      </div>
-                      <h3 className="font-bold text-lg">جيب</h3>
-                    </div>
-
-                    <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-border">
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1">رقم الحساب</p>
-                        <p className="font-bold" dir="ltr">
-                          9331126
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => handleCopy("9331126")}
-                        className="flex items-center gap-2 text-sm text-primary font-bold bg-primary/5 px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
-                      >
-                        <Copy className="size-4" />
-                        نسخ
-                      </button>
-                    </div>
+                ) : visiblePaymentMethods.length === 0 ? (
+                  <div className="bg-[#F8F4EE] rounded-2xl p-5 border border-border mb-6 text-sm text-muted-foreground">
+                    سيتم تأكيد تفاصيل الدفع معك مباشرة عبر واتساب عند إرسال الطلب.
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-4 mb-8">
+                    {visiblePaymentMethods.map((method) => {
+                      const isSelected = data.payment.methodId === method.id;
+                      return (
+                        <div
+                          key={method.id}
+                          onClick={() => {
+                            setData((prev) => ({
+                              ...prev,
+                              payment: {
+                                ...prev.payment,
+                                methodId: method.id,
+                                methodName: method.name,
+                              },
+                            }));
+                          }}
+                          className={`cursor-pointer rounded-2xl p-5 border-2 transition-all ${
+                            isSelected
+                              ? "border-primary bg-primary/5 shadow-sm"
+                              : "border-border bg-[#F8F4EE] hover:border-primary/40"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-4 mb-4">
+                            <div className="flex items-center gap-3">
+                              {method.logo ? (
+                                <img
+                                  src={method.logo}
+                                  alt={method.name}
+                                  className="w-12 h-12 rounded-xl object-cover border border-border bg-white"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 rounded-xl flex items-center justify-center border border-border bg-white text-primary">
+                                  <Wallet className="size-5" />
+                                </div>
+                              )}
+                              <div>
+                                <h3 className="font-bold text-lg text-foreground">{method.name}</h3>
+                                {method.accountType && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {method.accountType}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <div
+                              className={`size-5 rounded-full border-2 flex items-center justify-center ${
+                                isSelected ? "border-primary bg-primary" : "border-muted-foreground/40"
+                              }`}
+                            >
+                              {isSelected && <div className="size-2 rounded-full bg-white" />}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-border">
+                            <div>
+                              <p className="text-xs text-muted-foreground mb-1">رقم الحساب</p>
+                              <p className="font-bold" dir="ltr">
+                                {method.accountNumber}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopy(method.accountNumber);
+                              }}
+                              className="flex items-center gap-2 text-sm text-primary font-bold bg-primary/5 px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
+                            >
+                              <Copy className="size-4" />
+                              نسخ
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-sm font-bold text-foreground mb-2 flex items-center gap-2">
@@ -512,6 +728,7 @@ function CheckoutPage() {
                   {/* Customer Info */}
                   <div className="bg-[#F8F4EE] rounded-2xl p-5 border border-border relative">
                     <button
+                      type="button"
                       onClick={() => setStep(1)}
                       className="absolute top-4 left-4 text-primary hover:bg-primary/10 p-2 rounded-full transition-colors flex items-center gap-1 text-sm font-bold"
                     >
@@ -534,6 +751,7 @@ function CheckoutPage() {
                   {/* Delivery Info */}
                   <div className="bg-[#F8F4EE] rounded-2xl p-5 border border-border relative">
                     <button
+                      type="button"
                       onClick={() => setStep(2)}
                       className="absolute top-4 left-4 text-primary hover:bg-primary/10 p-2 rounded-full transition-colors flex items-center gap-1 text-sm font-bold"
                     >
@@ -546,20 +764,32 @@ function CheckoutPage() {
                     {data.delivery.method === "home_delivery" ? (
                       <>
                         <p className="text-foreground font-bold">توصيل للمنزل</p>
+                        {data.delivery.address && (
+                          <p className="text-sm text-foreground mt-1">{data.delivery.address}</p>
+                        )}
                         {data.delivery.latitude && (
                           <p className="text-sm text-green-600 flex items-center gap-1 mt-1">
-                            <CheckCircle2 className="size-4" /> تم تحديد الموقع
+                            <CheckCircle2 className="size-4" /> تم تحديد الموقع الجغرافي
                           </p>
                         )}
                       </>
                     ) : (
-                      <p className="text-foreground font-bold">استلام من المحل</p>
+                      <>
+                        <p className="text-foreground font-bold">استلام من المحل</p>
+                        {selectedBranch && (
+                          <p className="text-sm text-foreground mt-1">
+                            {selectedBranch.name}
+                            {selectedBranch.city ? ` — ${selectedBranch.city}` : ""}
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
 
                   {/* Payment & Notes */}
                   <div className="bg-[#F8F4EE] rounded-2xl p-5 border border-border relative">
                     <button
+                      type="button"
                       onClick={() => setStep(3)}
                       className="absolute top-4 left-4 text-primary hover:bg-primary/10 p-2 rounded-full transition-colors flex items-center gap-1 text-sm font-bold"
                     >
@@ -569,13 +799,18 @@ function CheckoutPage() {
                     <h3 className="font-bold mb-3 flex items-center gap-2 text-primary">
                       <Wallet className="size-4" /> بيانات الدفع
                     </h3>
-                    {data.payment.transferReference && (
+                    {data.payment.methodName && (
+                      <p className="text-foreground mb-1">
+                        <span className="text-muted-foreground">وسيلة الدفع:</span>{" "}
+                        {data.payment.methodName}
+                      </p>
+                    )}
+                    {data.payment.transferReference ? (
                       <p className="text-foreground">
                         <span className="text-muted-foreground">رقم الحوالة:</span>{" "}
                         {data.payment.transferReference}
                       </p>
-                    )}
-                    {!data.payment.transferReference && (
+                    ) : (
                       <p className="text-sm text-muted-foreground">لم يتم إدخال رقم حوالة</p>
                     )}
 
@@ -599,7 +834,7 @@ function CheckoutPage() {
                     <div className="space-y-4">
                       {items.map((item, index) => (
                         <div
-                          key={index}
+                          key={item.product.id || `${item.product.name}-${index}`}
                           className="flex gap-4 bg-white p-3 rounded-xl border border-border"
                         >
                           <img
@@ -608,9 +843,12 @@ function CheckoutPage() {
                             className="w-16 h-16 rounded-lg object-cover bg-[#F4EEE6]"
                           />
                           <div className="flex-1 py-1">
-                            <p className="font-bold text-sm line-clamp-1">{item.product.name}</p>
+                            <p className="font-bold text-sm line-clamp-1">
+                              {item.product.name}
+                              {item.product.size ? ` (${item.product.size})` : ""}
+                            </p>
                             <p className="text-sm text-muted-foreground mt-1">
-                              {item.quantity} × {item.product.price}
+                              {item.quantity} × {formatPrice(item.product.price, currency)}
                             </p>
                           </div>
                         </div>
@@ -622,7 +860,9 @@ function CheckoutPage() {
                         <p className="text-muted-foreground text-sm">عدد القطع: {totalItems}</p>
                         <p className="font-bold text-lg mt-1">إجمالي الطلب</p>
                       </div>
-                      <p className="text-2xl font-bold text-primary">{subtotal} ريال</p>
+                      <p className="text-2xl font-bold text-primary">
+                        {formatPrice(subtotal, currency)}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -634,6 +874,7 @@ function CheckoutPage() {
           <div className="mt-auto pt-8 flex gap-3">
             {step < 4 ? (
               <button
+                type="button"
                 onClick={handleNext}
                 className="flex-1 bg-primary text-white py-4 rounded-full font-bold shadow-md hover:bg-primary-deep transition-all flex items-center justify-center gap-2 active:scale-95"
               >
@@ -641,15 +882,18 @@ function CheckoutPage() {
               </button>
             ) : (
               <button
+                type="button"
                 onClick={handleConfirmOrder}
                 className="flex-1 bg-primary text-white py-4 rounded-full font-bold shadow-md hover:bg-primary-deep transition-all flex items-center justify-center gap-2 active:scale-95"
               >
-                تأكيد وإرسال الطلب
+                <MessageCircle className="size-5" />
+                تأكيد وإرسال عبر واتساب
               </button>
             )}
 
             {step > 1 && (
               <button
+                type="button"
                 onClick={handlePrev}
                 className="px-6 py-4 rounded-full font-bold bg-[#F8F4EE] text-foreground hover:bg-[#E9DDCE] transition-all active:scale-95"
               >

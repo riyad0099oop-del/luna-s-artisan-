@@ -1,3 +1,5 @@
+export type ProductCategory = "skincare" | "haircare" | "bodycare" | "natural" | "brands";
+
 export interface AdminProduct {
   id: string;
   name: string;
@@ -10,6 +12,12 @@ export interface AdminProduct {
   quantity: number;
   type: "loleta" | "care";
   brandId?: string;
+  category?: ProductCategory;
+  size?: string;
+  ingredients?: string;
+  benefits?: string;
+  usageMethod?: string;
+  suitableFor?: string;
   isNew: boolean;
   isBestseller: boolean;
   showInFeatured: boolean;
@@ -69,10 +77,24 @@ export interface AdminStoreSettings {
   phone: string;
   email: string;
   instagram: string;
+  tiktok?: string;
   address: string;
   currency: string;
   copyright: string;
   aboutText?: string;
   homeHeroTitle?: string;
   homeHeroSubtitle?: string;
+  deliveryInfo?: string;
+  returnPolicy?: string;
+}
+
+export interface CustomerReview {
+  id: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  productName?: string;
+  productImage?: string;
+  createdAt: string;
+  isVisible: boolean;
 }

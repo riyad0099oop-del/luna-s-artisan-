@@ -18,8 +18,8 @@
   --radius-3xl: calc(var(--radius) + 28px);
   --radius-4xl: calc(var(--radius) + 44px);
 
-  --font-sans: "Tajawal", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Tajawal", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cairo", "Tajawal", ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,6 +33,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary-deep: var(--secondary-deep);
+  --color-secondary-soft: var(--secondary-soft);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -45,7 +46,7 @@
 :root {
   --radius: 1.5rem;
 
-  /* الخلفية الأساسية: أوف وايت دافئ */
+  /* الخلفية الأساسية: بيج كريمي دافئ */
   --background: #fcfaf7;
 
   /* النص الأساسي: أسود ناعم / رمادي غامق */
@@ -58,7 +59,7 @@
   --popover: #f4eee6;
   --popover-foreground: #2a2a2a;
 
-  /* أحمر خمري / طوبي */
+  /* أحمر خمري */
   --primary: #9b3828;
   --primary-foreground: #fcfaf7;
   --primary-deep: #7f2735;
@@ -66,32 +67,33 @@
   /* أخضر زيتوني */
   --secondary: #6e7b44;
   --secondary-foreground: #fcfaf7;
-  --secondary-deep: #9da873;
+  --secondary-deep: #5a6636;
+  --secondary-soft: #eef1e3;
 
   /* لون بيج فاتح للاكسنت */
-  --muted: #f3e4e2;
+  --muted: #f4eee6;
   --muted-foreground: #6b655d;
 
   --accent: #e9ddce;
   --accent-foreground: #2a2a2a;
 
-  --border: #e8edda;
-  --input: #f3e4e2;
-  --ring: #a8b65a;
+  --border: #e9ddce;
+  --input: #e9ddce;
+  --ring: #6e7b44;
 
   /* زجاج عضوي دافئ */
-  --glass-bg: rgba(243, 235, 221, 0.65); /* Soft cream slightly transparent */
-  --glass-bg-olive: rgba(168, 182, 90, 0.15);
-  --glass-bg-burgundy: rgba(166, 58, 70, 0.08);
-  --glass-border: rgba(233, 221, 206, 0.8); /* Beige accent */
+  --glass-bg: rgba(244, 238, 230, 0.78);
+  --glass-bg-olive: rgba(238, 241, 227, 0.75);
+  --glass-bg-burgundy: rgba(155, 56, 40, 0.08);
+  --glass-border: rgba(233, 221, 206, 0.9);
 
   /* ظلال ناعمة دافئة */
   --shadow-soft: 0 4px 20px rgba(42, 42, 42, 0.04), 0 14px 40px rgba(42, 42, 42, 0.03);
-  --shadow-float: 0 10px 30px rgba(166, 58, 70, 0.08), 0 34px 70px -14px rgba(168, 182, 90, 0.15);
+  --shadow-float: 0 10px 30px rgba(127, 39, 53, 0.09), 0 34px 70px -14px rgba(110, 123, 68, 0.16);
   --shadow-press: 0 2px 10px rgba(42, 42, 42, 0.08);
 
-  --gradient-henna: linear-gradient(135deg, #a63a46, #d16a74);
-  --gradient-cream: linear-gradient(180deg, #f8f4ee 0%, #f3ebdd 100%);
+  --gradient-henna: linear-gradient(135deg, #9b3828, #7f2735);
+  --gradient-cream: linear-gradient(180deg, #fcfaf7 0%, #f4eee6 100%);
 
   --ease-organic: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -104,6 +106,7 @@
   html {
     scroll-behavior: smooth;
     background-color: var(--color-background);
+    overflow-x: hidden;
   }
 
   body {
@@ -111,17 +114,19 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-weight: 400;
+    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
   }
 
   h1,
   h2,
   h3 {
+    font-family: var(--font-display);
     font-weight: 700;
   }
 
   ::selection {
-    background: rgba(168, 182, 90, 0.3);
+    background: rgba(110, 123, 68, 0.25);
   }
 }
 

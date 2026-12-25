@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { Header } from "@/components/loleta/Header";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { brandService } from "@/services/brandService";
 
@@ -23,8 +23,10 @@ function BrandsIndex() {
     queryFn: brandService.getAll,
   });
 
+  const visibleBrands = brands.filter((b) => b.isVisible !== false);
+
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-background pb-20">
+    <div className="relative min-h-screen overflow-x-hidden bg-background pb-20" dir="rtl">
       <Header />
 
       <main className="mx-auto max-w-6xl px-5 pt-32 md:pt-40">
@@ -43,13 +45,29 @@ function BrandsIndex() {
         </motion.div>
 
         {isLoading ? (
-          <div className="text-center py-20 text-muted-foreground">جاري التحميل...</div>
-        ) : brands.length === 0 ? (
-          <div className="text-center py-20 text-muted-foreground">لا توجد شركات مضافة حالياً.</div>
+          <div className="text-center py-20 text-muted-foreground animate-pulse">
+            جاري التحميل...
+          </div>
+        ) : visibleBrands.length === 0 ? (
+          <div className="rounded-3xl bg-[#F4EEE6]/70 border border-[#E9DDCE] p-10 text-center max-w-lg mx-auto">
+            <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-[#FCFAF7] text-primary shadow-sm">
+              <Sparkles className="size-6" />
+            </div>
+            <h2 className="text-xl font-bold text-foreground mb-2">لا توجد شركات مضافة حالياً</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              سيتم إضافة العلامات التجارية العالمية قريباً، يمكنك تصفح منتجات لوليتا المتوفرة حالياً.
+            </p>
+            <Link
+              to="/loleta-products"
+              className="inline-block rounded-full bg-primary px-7 py-3 text-sm font-bold text-white shadow-sm hover:bg-primary-deep transition-colors"
+            >
+              تصفح منتجات لوليتا
+            </Link>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2">
-            {brands.map((brand, i) => (
-              <Link key={brand.id} to={`/brands/${brand.id}`}>
+            {visibleBrands.map((brand, i) => (
+              <Link key={brand.id} to="/brands/$brandId" params={{ brandId: brand.slug || brand.id }}>
                 <motion.div
                   initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
@@ -60,7 +78,6 @@ function BrandsIndex() {
                 >
                   <div className="absolute inset-0 transition-colors duration-500 group-hover:bg-primary/5" />
 
-                  {/* Decorative corner accent */}
                   <div className="absolute -top-12 -left-12 w-24 h-24 sm:-top-24 sm:-left-24 sm:w-48 sm:h-48 rounded-full opacity-10 blur-xl sm:blur-2xl transition-transform duration-700 group-hover:scale-150 bg-primary" />
 
                   <div className="relative z-10 flex flex-col sm:flex-row sm:justify-between items-start gap-3 sm:gap-0">
@@ -72,7 +89,6 @@ function BrandsIndex() {
                         {brand.shortDescription || "منتجات عناية بالبشرة"}
                       </p>
                     </div>
-                    {/* Brand Logo or initials */}
                     <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-full bg-white/80 backdrop-blur-md shadow-sm border border-white flex items-center justify-center shrink-0 overflow-hidden order-1 sm:order-2">
                       {brand.logo ? (
                         <img

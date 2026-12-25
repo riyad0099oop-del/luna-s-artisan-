@@ -1,7 +1,11 @@
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Plus } from "lucide-react";
+import { useState } from "react";
+import { ShoppingBag, MessageCircle, Sparkles } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { settingsService, formatWhatsAppDigits } from "@/services/settingsService";
+import { toast } from "sonner";
 
 export interface Product {
   id?: string;
@@ -12,6 +16,7 @@ export interface Product {
   image: string;
   tag?: string;
   brand?: string;
+  size?: string;
 }
 
 interface ProductCardProps {
@@ -19,8 +24,25 @@ interface ProductCardProps {
   index: number;
 }
 
+function formatYERPrice(price?: string): string {
+  const trimmed = (price || "").trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("ر.ي")) return trimmed;
+  if (trimmed.includes("ريال")) return trimmed.replace(/ريال(\s*يمني)?/g, "ر.ي");
+  return `${trimmed} ر.ي`;
+}
+
 export function ProductCard({ product, index }: ProductCardProps) {
   const { addToCart } = useCart();
+  const navigate = useNavigate();
+  const [imgError, setImgError] = useState(false);
+
+  const { data: settings } = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: settingsService.getStoreSettings,
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+  });
 
   // 3D Tilt Effect
   const x = useMotionValue(0);
@@ -29,19 +51,15 @@ export function ProductCard({ product, index }: ProductCardProps) {
   const mouseXSpring = useSpring(x, { stiffness: 300, damping: 20 });
   const mouseYSpring = useSpring(y, { stiffness: 300, damping: 20 });
 
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["7deg", "-7deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-7deg", "7deg"]);
+  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["6deg", "-6deg"]);
+  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-6deg", "6deg"]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
-    const xPct = mouseX / width - 0.5;
-    const yPct = mouseY / height - 0.5;
-    x.set(xPct);
-    y.set(yPct);
+    x.set(mouseX / rect.width - 0.5);
+    y.set(mouseY / rect.height - 0.5);
   };
 
   const handleMouseLeave = () => {
@@ -49,21 +67,39 @@ export function ProductCard({ product, index }: ProductCardProps) {
     y.set(0);
   };
 
-  const navigate = useNavigate();
-
-  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // Only navigate if we have a product ID and the click was not on the "Add to cart" button
+  const handleCardClick = () => {
     if (product.id) {
       navigate({ to: "/products/$productId", params: { productId: product.id } });
     }
   };
 
+  const displayPrice = formatYERPrice(product.price);
+  const displayOldPrice = product.oldPrice ? formatYERPrice(product.oldPrice) : undefined;
+  const hasValidImage = Boolean(product.image && product.image.trim() && !imgError);
+
+  const handleWhatsAppQuickOrder = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const digits = formatWhatsAppDigits(settings?.whatsapp);
+    if (!digits) {
+      addToCart(product);
+      toast.info("تمت إضافة المنتج للسلة لإتمام الطلب", { position: "bottom-center" });
+      return;
+    }
+    const sizeNote = product.size ? ` (${product.size})` : "";
+    const msg = `مرحباً متجر لوليتا، أرغب بطلب المنتج: ${product.name}${sizeNote} — السعر: ${displayPrice}`;
+    window.open(
+      `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.1, margin: "50px" }}
-      whileTap={{ scale: 0.98 }}
+      viewport={{ once: true, amount: 0.1, margin: "40px" }}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       onClick={handleCardClick}
@@ -73,36 +109,76 @@ export function ProductCard({ product, index }: ProductCardProps) {
         transformStyle: "preserve-3d",
         cursor: product.id ? "pointer" : "default",
       }}
-      transition={{ duration: 0.6, delay: index * 0.1, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative flex flex-col rounded-[1.5rem] bg-card p-3 sm:p-4 shadow-sm border border-border/50 hover:shadow-float transition-all duration-300 active:shadow-sm"
+      transition={{ duration: 0.55, delay: Math.min(index * 0.06, 0.3), ease: [0.22, 1, 0.36, 1] }}
+      className="group relative flex flex-col justify-between rounded-[1.5rem] bg-[#F4EEE6] p-3 sm:p-4 shadow-sm border border-[#E9DDCE] hover:shadow-float hover:border-[#6E7B44]/40 transition-all duration-300"
     >
-      <div
-        style={{ transform: "translateZ(30px)" }}
-        className="relative mb-3 sm:mb-4 aspect-[4/5] w-full overflow-hidden rounded-xl sm:rounded-2xl bg-muted/40 isolate"
-      >
-        {/* Soft decorative background shape inside image container */}
-        <div className="absolute inset-0 bg-primary/5 -z-10 mix-blend-multiply" />
+      <div>
+        <div
+          style={{ transform: "translateZ(20px)" }}
+          className="relative mb-3 sm:mb-4 aspect-[4/5] w-full overflow-hidden rounded-xl sm:rounded-2xl bg-[#FCFAF7] border border-[#E9DDCE]/60 isolate"
+        >
+          {hasValidImage ? (
+            <motion.img
+              initial={{ opacity: 0.85, scale: 0.97 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              src={product.image}
+              alt={product.name}
+              onError={() => setImgError(true)}
+              className="size-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex size-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#F4EEE6] to-[#E9DDCE] p-4 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full bg-[#FCFAF7] text-primary shadow-sm">
+                <Sparkles className="size-6" strokeWidth={1.5} />
+              </div>
+              <span className="text-xs font-bold text-[#5A6636]">Loleta Store</span>
+            </div>
+          )}
 
-        <motion.img
-          initial={{ opacity: 0.8, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          src={product.image}
-          alt={product.name}
-          className="size-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-          loading="lazy"
-        />
-        {product.tag && (
-          <div className="absolute left-2 sm:left-3 top-2 sm:top-3 rounded-full bg-white/90 px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-bold text-primary shadow-sm backdrop-blur-md">
-            {product.tag}
+          {product.tag && (
+            <div className="absolute start-2 sm:start-3 top-2 sm:top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] sm:text-xs font-bold text-white shadow-sm">
+              {product.tag}
+            </div>
+          )}
+          {product.brand && (
+            <div className="absolute end-2 sm:end-3 top-2 sm:top-3 rounded-full bg-[#FCFAF7]/95 border border-[#E9DDCE] px-2.5 py-1 text-[10px] sm:text-xs font-bold text-foreground shadow-sm backdrop-blur-md">
+              {product.brand}
+            </div>
+          )}
+        </div>
+
+        <div className="px-0.5" style={{ transform: "translateZ(15px)" }}>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-foreground line-clamp-1">
+              {product.name}
+            </h3>
+            {product.size && (
+              <span className="shrink-0 rounded-full bg-[#EEF1E3] px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#5A6636]">
+                {product.size}
+              </span>
+            )}
           </div>
-        )}
-        {product.brand && (
-          <div className="absolute right-2 sm:right-3 top-2 sm:top-3 rounded-full bg-white/90 px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-bold text-foreground shadow-sm backdrop-blur-md">
-            {product.brand}
-          </div>
-        )}
-        <div className="absolute inset-x-2 sm:inset-x-3 bottom-2 sm:bottom-3 flex translate-y-0 opacity-100 md:translate-y-4 md:opacity-0 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] md:group-hover:translate-y-0 md:group-hover:opacity-100">
+          {product.note && (
+            <p className="mt-1 text-[11px] sm:text-xs font-medium text-muted-foreground line-clamp-2 break-words">
+              {product.note}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-3 px-0.5" style={{ transform: "translateZ(15px)" }}>
+        <div className="mb-3 flex items-baseline gap-2 text-xs sm:text-sm font-bold">
+          <span className="text-primary text-sm sm:text-base">{displayPrice}</span>
+          {displayOldPrice && (
+            <span className="text-[10px] sm:text-xs text-muted-foreground/65 line-through decoration-muted-foreground/50">
+              {displayOldPrice}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={(e) => {
@@ -110,26 +186,20 @@ export function ProductCard({ product, index }: ProductCardProps) {
               e.stopPropagation();
               addToCart(product);
             }}
-            className="flex h-9 sm:h-11 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-lg sm:rounded-xl bg-primary/90 backdrop-blur-md md:bg-primary text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-primary-deep transition-colors active:scale-95"
+            className="flex h-9 sm:h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-primary-deep transition-colors active:scale-95"
           >
-            <Plus className="size-3.5 sm:size-4" strokeWidth={2.5} />{" "}
-            <span className="hidden sm:inline">إضافة للسلة</span>
-            <span className="sm:hidden">إضافة</span>
+            <ShoppingBag className="size-3.5 sm:size-4 shrink-0" strokeWidth={2} />
+            <span className="truncate">أضيفي إلى السلة</span>
           </button>
-        </div>
-      </div>
-      <div className="px-1" style={{ transform: "translateZ(20px)" }}>
-        <h3 className="text-sm sm:text-base font-bold text-foreground truncate">{product.name}</h3>
-        <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-medium text-muted-foreground line-clamp-2 break-words">
-          {product.note}
-        </p>
-        <div className="mt-2 flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold">
-          <span className="text-primary text-sm sm:text-base">{product.price}</span>
-          {product.oldPrice && (
-            <span className="text-[10px] sm:text-xs text-muted-foreground/60 line-through decoration-muted-foreground/40">
-              {product.oldPrice}
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={handleWhatsAppQuickOrder}
+            aria-label="اطلبي عبر واتساب"
+            title="اطلبي عبر واتساب"
+            className="flex size-9 sm:size-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF1E3] text-[#5A6636] border border-[#6E7B44]/25 hover:bg-[#6E7B44] hover:text-white transition-colors active:scale-95"
+          >
+            <MessageCircle className="size-4" strokeWidth={2} />
+          </button>
         </div>
       </div>
     </motion.div>

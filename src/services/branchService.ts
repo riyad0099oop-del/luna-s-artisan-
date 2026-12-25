@@ -22,17 +22,17 @@ function toBranch(row: any): AdminBranch {
 
 function toRow(branch: Partial<AdminBranch>): Record<string, any> {
   const row: Record<string, any> = {};
-  if (branch.name !== undefined) row.name = branch.name;
-  if (branch.city !== undefined) row.city = branch.city;
-  if (branch.region !== undefined) row.region = branch.region;
-  if (branch.address !== undefined) row.address = branch.address;
-  if (branch.phone !== undefined) row.phone = branch.phone;
-  if (branch.workingHours !== undefined) row.working_hours = branch.workingHours;
-  if (branch.mapLink !== undefined) row.map_link = branch.mapLink;
-  if (branch.latitude !== undefined) row.latitude = branch.latitude;
-  if (branch.longitude !== undefined) row.longitude = branch.longitude;
-  if (branch.order !== undefined) row.display_order = branch.order;
-  if (branch.isVisible !== undefined) row.is_visible = branch.isVisible;
+  if (branch.name !== undefined) row["name"] = branch.name;
+  if (branch.city !== undefined) row["city"] = branch.city;
+  if (branch.region !== undefined) row["region"] = branch.region;
+  if (branch.address !== undefined) row["address"] = branch.address;
+  if (branch.phone !== undefined) row["phone"] = branch.phone;
+  if (branch.workingHours !== undefined) row["working_hours"] = branch.workingHours;
+  if (branch.mapLink !== undefined) row["map_link"] = branch.mapLink;
+  if (branch.latitude !== undefined) row["latitude"] = branch.latitude;
+  if (branch.longitude !== undefined) row["longitude"] = branch.longitude;
+  if (branch.order !== undefined) row["display_order"] = branch.order;
+  if (branch.isVisible !== undefined) row["is_visible"] = branch.isVisible;
   return row;
 }
 
@@ -63,7 +63,7 @@ export const branchService = {
 
   update: async (id: string, updates: Partial<AdminBranch>): Promise<AdminBranch | undefined> => {
     const row = toRow(updates);
-    row.updated_at = new Date().toISOString();
+    row["updated_at"] = new Date().toISOString();
     const { data, error } = await supabase
       .from("branches")
       .update(row)

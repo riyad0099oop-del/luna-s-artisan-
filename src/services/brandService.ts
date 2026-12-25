@@ -19,14 +19,14 @@ function toBrand(row: any): AdminBrand {
 
 function toRow(brand: Partial<AdminBrand>): Record<string, any> {
   const row: Record<string, any> = {};
-  if (brand.name !== undefined) row.name = brand.name;
-  if (brand.slug !== undefined) row.slug = brand.slug;
-  if (brand.logo !== undefined) row.logo = brand.logo;
-  if (brand.coverImage !== undefined) row.cover_image = brand.coverImage;
-  if (brand.shortDescription !== undefined) row.short_description = brand.shortDescription;
-  if (brand.fullDescription !== undefined) row.full_description = brand.fullDescription;
-  if (brand.order !== undefined) row.display_order = brand.order;
-  if (brand.isVisible !== undefined) row.is_visible = brand.isVisible;
+  if (brand.name !== undefined) row["name"] = brand.name;
+  if (brand.slug !== undefined) row["slug"] = brand.slug;
+  if (brand.logo !== undefined) row["logo"] = brand.logo;
+  if (brand.coverImage !== undefined) row["cover_image"] = brand.coverImage;
+  if (brand.shortDescription !== undefined) row["short_description"] = brand.shortDescription;
+  if (brand.fullDescription !== undefined) row["full_description"] = brand.fullDescription;
+  if (brand.order !== undefined) row["display_order"] = brand.order;
+  if (brand.isVisible !== undefined) row["is_visible"] = brand.isVisible;
   return row;
 }
 
@@ -79,7 +79,7 @@ export const brandService = {
 
   update: async (id: string, updates: Partial<AdminBrand>): Promise<AdminBrand | undefined> => {
     const row = toRow(updates);
-    row.updated_at = new Date().toISOString();
+    row["updated_at"] = new Date().toISOString();
     const { data, error } = await supabase
       .from("brands")
       .update(row)

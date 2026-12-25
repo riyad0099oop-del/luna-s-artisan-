@@ -31,7 +31,20 @@ export const authService = {
   },
 
   isAuthenticatedAsync: async (): Promise<boolean> => {
-    const { data } = await supabase.auth.getSession();
-    return !!data.session;
+    try {
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+      if (sessionError || !session) return false;
+
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+      return !userError && !!user;
+    } catch {
+      return false;
+    }
   },
 };
