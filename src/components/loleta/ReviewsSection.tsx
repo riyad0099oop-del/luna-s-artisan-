@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Star, MessageSquarePlus, X, Upload, Sparkles, Quote, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { reviewService } from "@/services/reviewService";
+import { settingsService, formatWhatsAppDigits } from "@/services/settingsService";
 import type { CustomerReview } from "@/types/admin";
 
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -42,6 +43,13 @@ export function ReviewsSection() {
     staleTime: 1000 * 60 * 2,
   });
 
+  const { data: settings } = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: settingsService.getStoreSettings,
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+  });
+
   const createMutation = useMutation({
     mutationFn: (payload: Omit<CustomerReview, "id" | "createdAt">) =>
       reviewService.create(payload),
@@ -53,9 +61,32 @@ export function ReviewsSection() {
       resetForm();
       setIsModalOpen(false);
     },
-    onError: () => {
-      toast.error("حدث خطأ أثناء إرسال التقييم. يرجى المحاولة مرة أخرى.", {
+    onError: (error) => {
+      console.error("Failed to submit review:", error);
+      // شبكة أمان: إن تعذّر الحفظ في قاعدة البيانات، نتيح إرسال التقييم عبر واتساب
+      const digits = formatWhatsAppDigits(settings?.whatsapp);
+      const trimmedName = customerName.trim();
+      const trimmedComment = comment.trim();
+      const trimmedProduct = productName.trim();
+      const message = [
+        "مرحباً متجر لوليتا، أود مشاركة تقييمي:",
+        `• الاسم: ${trimmedName}`,
+        `• التقييم: ${rating} من 5`,
+        ...(trimmedProduct ? [`• المنتج: ${trimmedProduct}`] : []),
+        `• الرأي: ${trimmedComment}`,
+      ].join("\n");
+      toast.error("تعذر إرسال التقييم مباشرةً حالياً.", {
+        description: "يمكنك إرسال تقييمك عبر واتساب وسنقوم بإضافته بعد المراجعة.",
         position: "bottom-center",
+        action: {
+          label: "إرسال عبر واتساب",
+          onClick: () =>
+            window.open(
+              `https://wa.me/${digits}?text=${encodeURIComponent(message)}`,
+              "_blank",
+              "noopener,noreferrer",
+            ),
+        },
       });
     },
   });
