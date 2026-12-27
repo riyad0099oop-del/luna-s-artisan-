@@ -310,7 +310,7 @@ function LoletaProducts() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+          <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {productsToDisplay.map((p, i) => (
               <ProductCard key={p.id || p.name} product={p} index={i} />
             ))}

@@ -100,7 +100,7 @@ function OffersPage() {
                   عروض منتجات لوليتا
                   <div className="absolute -bottom-2 right-0 w-12 h-1 bg-primary rounded-full" />
                 </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+                <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
                   {loletaOffers.map((p, i) => (
                     <ProductCard key={p.id || p.name} product={p} index={i} />
                   ))}
@@ -114,7 +114,7 @@ function OffersPage() {
                   عروض منتجات العناية
                   <div className="absolute -bottom-2 right-0 w-12 h-1 bg-primary rounded-full" />
                 </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+                <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
                   {careOffers.map((p, i) => (
                     <ProductCard key={p.id || p.name} product={p} index={i} />
                   ))}

@@ -24,14 +24,6 @@ interface ProductCardProps {
   index: number;
 }
 
-function formatYERPrice(price?: string): string {
-  const trimmed = (price || "").trim();
-  if (!trimmed) return "";
-  if (trimmed.includes("ر.ي")) return trimmed;
-  if (trimmed.includes("ريال")) return trimmed.replace(/ريال(\s*يمني)?/g, "ر.ي");
-  return `${trimmed} ر.ي`;
-}
-
 export function ProductCard({ product, index }: ProductCardProps) {
   const { addToCart } = useCart();
   const navigate = useNavigate();
@@ -73,8 +65,10 @@ export function ProductCard({ product, index }: ProductCardProps) {
     }
   };
 
-  const displayPrice = formatYERPrice(product.price);
-  const displayOldPrice = product.oldPrice ? formatYERPrice(product.oldPrice) : undefined;
+  // Callers format the price with the store currency (see settingsService.currency),
+  // so we display it as-is to avoid appending a second currency symbol.
+  const displayPrice = (product.price || "").trim();
+  const displayOldPrice = (product.oldPrice || "").trim() || undefined;
   const hasValidImage = Boolean(product.image && product.image.trim() && !imgError);
 
   const handleWhatsAppQuickOrder = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -178,7 +172,7 @@ export function ProductCard({ product, index }: ProductCardProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={(e) => {
@@ -186,10 +180,18 @@ export function ProductCard({ product, index }: ProductCardProps) {
               e.stopPropagation();
               addToCart(product);
             }}
-            className="flex h-9 sm:h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-primary-deep transition-colors active:scale-95"
+            title="أضيفي إلى السلة"
+            aria-label="أضيفي إلى السلة"
+            className="flex h-9 sm:h-10 min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5 rounded-xl bg-primary px-2 sm:px-3 text-[11px] sm:text-sm font-bold text-white shadow-sm hover:bg-primary-deep transition-colors active:scale-95"
           >
-            <ShoppingBag className="size-3.5 sm:size-4 shrink-0" strokeWidth={2} />
-            <span className="truncate">أضيفي إلى السلة</span>
+            <ShoppingBag
+              className="hidden size-3.5 shrink-0 min-[400px]:block sm:size-4"
+              strokeWidth={2}
+            />
+            <span className="truncate">
+              <span className="min-[430px]:hidden">أضيفي للسلة</span>
+              <span className="hidden min-[430px]:inline">أضيفي إلى السلة</span>
+            </span>
           </button>
           <button
             type="button"

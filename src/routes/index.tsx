@@ -22,6 +22,7 @@ import { ProductCard, type Product } from "@/components/loleta/ProductCard";
 import { ReviewsSection } from "@/components/loleta/ReviewsSection";
 import { productService } from "@/services/productService";
 import { brandService } from "@/services/brandService";
+import { settingsService } from "@/services/settingsService";
 import { formatPrice } from "@/context/CartContext";
 import type { AdminProduct } from "@/types/admin";
 
@@ -132,14 +133,14 @@ const WHY_LOLETA_FEATURES = [
   },
 ];
 
-function toCardProduct(p: AdminProduct): Product {
+function toCardProduct(p: AdminProduct, currency: string): Product {
   const tag = p.offerBadge || (p.isNew ? "جديد" : p.isBestseller ? "الأكثر طلبًا" : undefined);
   return {
     id: p.id,
     name: p.name,
     note: p.shortDescription || "",
-    price: formatPrice(p.price),
-    ...(p.oldPrice ? { oldPrice: formatPrice(p.oldPrice) } : {}),
+    price: formatPrice(p.price, currency),
+    ...(p.oldPrice ? { oldPrice: formatPrice(p.oldPrice, currency) } : {}),
     image: p.mainImage || "",
     ...(tag !== undefined ? { tag } : {}),
     ...(p.size !== undefined ? { size: p.size } : {}),
@@ -157,20 +158,30 @@ function HomePage() {
     queryFn: brandService.getAll,
   });
 
+  const { data: settings } = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: settingsService.getStoreSettings,
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+  });
+
+  const currency = settings?.currency || "ر.ي";
   const availableProducts = dbProducts.filter((p) => p.isVisible !== false && p.quantity > 0);
 
   const featuredProducts: Product[] = availableProducts
     .filter((p) => p.showInFeatured || p.hasOffer || p.isBestseller)
     .slice(0, 4)
-    .map(toCardProduct);
+    .map((p) => toCardProduct(p, currency));
 
   const fallbackAvailableProducts: Product[] =
-    featuredProducts.length > 0 ? featuredProducts : availableProducts.slice(0, 4).map(toCardProduct);
+    featuredProducts.length > 0
+      ? featuredProducts
+      : availableProducts.slice(0, 4).map((p) => toCardProduct(p, currency));
 
   const naturalProducts: Product[] = availableProducts
     .filter((p) => p.category === "natural")
     .slice(0, 4)
-    .map(toCardProduct);
+    .map((p) => toCardProduct(p, currency));
 
   const visibleBrands = dbBrands.filter((b) => b.isVisible !== false).slice(0, 4);
 
@@ -384,7 +395,7 @@ function HomePage() {
           </motion.div>
 
           {isProductsLoading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
@@ -393,7 +404,7 @@ function HomePage() {
               ))}
             </div>
           ) : fallbackAvailableProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
               {fallbackAvailableProducts.map((p, i) => (
                 <ProductCard key={p.id || i} product={p} index={i} />
               ))}
@@ -487,7 +498,7 @@ function HomePage() {
             </div>
 
             {naturalProducts.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 pt-2">
+              <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 pt-2">
                 {naturalProducts.map((p, i) => (
                   <ProductCard key={p.id || i} product={p} index={i} />
                 ))}
@@ -614,7 +625,7 @@ function HomePage() {
               <div className="inline-flex items-center gap-2 bg-white/20 px-4 py-1.5 rounded-full text-white text-xs sm:text-sm font-bold mb-5 backdrop-blur-md">
                 <Tag className="size-4" /> دلّلي نفسك، فأنتِ أولى باهتمامك
               </div>
-              <h2 className="text-3xl md:text-5xl font-bold text-white mb-4">
+              <h2 className="text-3xl md:text-4xl xl:text-5xl font-bold text-white mb-4">
                 العروض والمنتجات الأكثر طلبًا
               </h2>
               <p className="text-white/85 font-medium text-base md:text-lg max-w-lg">
@@ -622,10 +633,10 @@ function HomePage() {
               </p>
             </div>
 
-            <div className="relative z-10">
+            <div className="relative z-10 shrink-0">
               <Link
                 to="/offers"
-                className="inline-flex items-center gap-3 bg-white text-primary px-9 py-4 rounded-full font-bold shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all"
+                className="inline-flex items-center gap-3 whitespace-nowrap bg-white text-primary px-9 py-4 rounded-full font-bold shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all"
               >
                 شاهدي العروض
                 <ChevronLeft className="size-5" strokeWidth={2.5} />

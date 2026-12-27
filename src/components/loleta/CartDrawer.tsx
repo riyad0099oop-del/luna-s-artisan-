@@ -1,18 +1,10 @@
 import { motion, AnimatePresence } from "motion/react";
 import { X, Minus, Plus, Trash2, ShoppingBag, MessageCircle } from "lucide-react";
-import { useCart } from "@/context/CartContext";
+import { useCart, formatPrice } from "@/context/CartContext";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { settingsService, formatWhatsAppDigits } from "@/services/settingsService";
-
-function formatYERPrice(price: string): string {
-  const trimmed = (price || "").trim();
-  if (!trimmed) return "0 ر.ي";
-  if (trimmed.includes("ر.ي")) return trimmed;
-  if (trimmed.includes("ريال")) return trimmed.replace(/ريال(\s*يمني)?/g, "ر.ي");
-  return `${trimmed} ر.ي`;
-}
 
 function getWhatsAppDigits(value?: string): string {
   return formatWhatsAppDigits(value);
@@ -31,6 +23,8 @@ export function CartDrawer() {
     retry: 1,
   });
 
+  const currency = settings?.currency || "ر.ي";
+
   const handleCheckout = () => {
     closeCart();
     navigate({ to: "/checkout" });
@@ -46,12 +40,12 @@ export function CartDrawer() {
 
     const lines = items.map(
       (item, idx) =>
-        `${idx + 1}. ${item.product.name} × ${item.quantity} (${formatYERPrice(item.product.price)})`,
+        `${idx + 1}. ${item.product.name} × ${item.quantity} (${formatPrice(item.product.price, currency)})`,
     );
     const message = [
       "مرحباً متجر لوليتا، أرغب بطلب المنتجات التالية:",
       ...lines,
-      `المجموع الفرعي: ${subtotal.toLocaleString("en-US")} ر.ي`,
+      `المجموع الفرعي: ${formatPrice(subtotal, currency)}`,
     ].join("\n");
 
     const url = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
@@ -152,7 +146,7 @@ export function CartDrawer() {
                               {item.product.name}
                             </h4>
                             <p className="text-sm font-bold text-primary mt-1">
-                              {formatYERPrice(item.product.price)}
+                              {formatPrice(item.product.price, currency)}
                             </p>
                           </div>
 
@@ -205,8 +199,7 @@ export function CartDrawer() {
                     المجموع الفرعي
                   </span>
                   <span className="text-2xl font-bold text-primary">
-                    {subtotal.toLocaleString("en-US")}{" "}
-                    <span className="text-sm font-bold">ر.ي</span>
+                    {formatPrice(subtotal, currency)}
                   </span>
                 </div>
 
