@@ -46,12 +46,7 @@ function formatTikTokUrl(value?: string): string | null {
 
 function TikTokIcon({ className = "size-5" }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
       <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.75a4.85 4.85 0 0 1-1.01-.06z" />
     </svg>
   );
@@ -67,13 +62,11 @@ export function Footer() {
 
   const whatsappUrl = formatWhatsAppUrl(settings?.whatsapp);
   const instagramUrl = formatInstagramUrl(settings?.instagram);
-  const tiktokUrl = formatTikTokUrl(
-    (settings as { tiktok?: string } | undefined)?.tiktok,
-  );
+  const tiktokUrl = formatTikTokUrl((settings as { tiktok?: string } | undefined)?.tiktok);
   const hasSocialLinks = Boolean(whatsappUrl || instagramUrl || tiktokUrl);
 
   return (
-    <footer className="bg-primary text-white px-5 pt-16 sm:pt-20 pb-10 mt-20 relative overflow-hidden">
+    <footer className="bg-primary text-white px-5 pt-16 sm:pt-20 pb-10 mt-0 sm:mt-20 relative overflow-hidden">
       {/* Botanical decorative accent in background */}
       <svg
         className="absolute -top-24 -right-24 w-96 h-96 text-white opacity-10 pointer-events-none"
@@ -100,7 +93,8 @@ export function Footer() {
               <img src={logoUrl} alt="Loleta Store" className="h-16 w-auto object-contain" />
             </Link>
             <p className="text-sm font-medium leading-relaxed text-white/90">
-              منتجات مختارة بعناية للعناية بالبشرة والشعر والجسم، لتنعمي بجمال طبيعي وإطلالة صحية كل يوم.
+              منتجات مختارة بعناية للعناية بالبشرة والشعر والجسم، لتنعمي بجمال طبيعي وإطلالة صحية كل
+              يوم.
             </p>
           </div>
 
@@ -108,11 +102,11 @@ export function Footer() {
             <h3 className="mb-5 text-lg font-bold text-white/95 border-b border-white/20 pb-2 inline-block">
               روابط سريعة
             </h3>
-            <ul className="space-y-3 text-sm font-medium text-white/85">
+            <ul className="space-y-2.5 text-sm font-medium text-white/85">
               <li>
                 <Link
                   to="/about"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> من نحن
                 </Link>
@@ -120,7 +114,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/branches"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> الفروع
                 </Link>
@@ -128,7 +122,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/contact"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> تواصل معنا
                 </Link>
@@ -137,7 +131,7 @@ export function Footer() {
                 <Link
                   to="/contact"
                   hash="policies"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> التوصيل والدفع
                 </Link>
@@ -149,11 +143,11 @@ export function Footer() {
             <h3 className="mb-5 text-lg font-bold text-white/95 border-b border-white/20 pb-2 inline-block">
               التسوق والسياسات
             </h3>
-            <ul className="space-y-3 text-sm font-medium text-white/85">
+            <ul className="space-y-2.5 text-sm font-medium text-white/85">
               <li>
                 <Link
                   to="/loleta-products"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> منتجات لوليتا
                 </Link>
@@ -161,7 +155,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/brands"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> العناية والماركات
                 </Link>
@@ -169,7 +163,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/offers"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> العروض الخاصة
                 </Link>
@@ -178,9 +172,10 @@ export function Footer() {
                 <Link
                   to="/contact"
                   hash="policies"
-                  className="hover:text-white transition-colors flex items-center gap-2"
+                  className="hover:text-white transition-colors flex items-center gap-2 py-1"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> سياسة الاستبدال والاسترجاع
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/40" /> سياسة الاستبدال
+                  والاسترجاع
                 </Link>
               </li>
             </ul>
@@ -269,16 +264,24 @@ export function Footer() {
           <div className="flex flex-wrap justify-center gap-4 items-center text-xs sm:text-sm">
             <Link
               to="/admin/login"
-              className="hover:text-white transition-colors flex items-center gap-1 opacity-75 hover:opacity-100"
+              className="hover:text-white transition-colors flex items-center gap-1 opacity-75 hover:opacity-100 py-1.5"
             >
               دخول الإدارة
             </Link>
             <span className="opacity-40">|</span>
-            <Link to="/contact" hash="policies" className="hover:text-white transition-colors">
+            <Link
+              to="/contact"
+              hash="policies"
+              className="hover:text-white transition-colors py-1.5"
+            >
               التوصيل والدفع
             </Link>
             <span className="opacity-40">|</span>
-            <Link to="/contact" hash="policies" className="hover:text-white transition-colors">
+            <Link
+              to="/contact"
+              hash="policies"
+              className="hover:text-white transition-colors py-1.5"
+            >
               الاستبدال والاسترجاع
             </Link>
           </div>

@@ -20,6 +20,7 @@ import { Header } from "@/components/loleta/Header";
 import { SilkReveal } from "@/components/loleta/SilkReveal";
 import { ProductCard, type Product } from "@/components/loleta/ProductCard";
 import { ReviewsSection } from "@/components/loleta/ReviewsSection";
+import { FloatingWhatsApp } from "@/components/loleta/FloatingWhatsApp";
 import { productService } from "@/services/productService";
 import { brandService } from "@/services/brandService";
 import { settingsService } from "@/services/settingsService";
@@ -189,6 +190,7 @@ function HomePage() {
     <div className="relative min-h-screen overflow-x-hidden font-sans isolate">
       <SilkReveal />
       <Header />
+      <FloatingWhatsApp whatsapp={settings?.whatsapp} />
 
       {/* Hero Section */}
       <section id="hero" className="relative bg-background px-5 pb-20 pt-28 sm:pt-32 md:pt-40">
@@ -322,39 +324,39 @@ function HomePage() {
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:gap-6 lg:grid-cols-3">
             {STORE_SECTIONS.map((sec, idx) => (
               <Link
                 key={sec.title}
                 to={sec.to}
                 search={sec.search as any}
-                className="block group"
+                className="block group h-full"
               >
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ delay: Math.min(idx * 0.06, 0.3), duration: 0.5, ease }}
-                  className="h-full rounded-[2rem] bg-white p-7 border border-white shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between"
+                  className="h-full rounded-[1.5rem] sm:rounded-[2rem] bg-white p-4 sm:p-7 border border-white shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between"
                 >
                   <div>
                     <div
-                      className={`inline-flex rounded-2xl p-3.5 mb-5 border border-[#E9DDCE]/50 ${sec.accent}`}
+                      className={`inline-flex rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 mb-3 sm:mb-5 border border-[#E9DDCE]/50 ${sec.accent}`}
                     >
-                      <sec.icon className="size-6" strokeWidth={1.75} />
+                      <sec.icon className="size-5 sm:size-6" strokeWidth={1.75} />
                     </div>
-                    <h3 className="text-xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors">
+                    <h3 className="text-base leading-snug sm:text-xl font-bold text-foreground mb-1.5 sm:mb-2 group-hover:text-primary transition-colors">
                       {sec.title}
                     </h3>
-                    <p className="text-sm font-medium text-muted-foreground leading-relaxed">
+                    <p className="text-xs sm:text-sm font-medium text-muted-foreground leading-relaxed">
                       {sec.desc}
                     </p>
                   </div>
 
-                  <div className="mt-6 flex items-center gap-2 text-primary font-bold text-sm">
+                  <div className="mt-4 sm:mt-6 flex items-center gap-1.5 sm:gap-2 text-primary font-bold text-xs sm:text-sm">
                     <span>تصفحي القسم</span>
                     <ChevronLeft
-                      className="size-4 transition-transform duration-300 group-hover:-translate-x-1.5"
+                      className="size-3.5 sm:size-4 transition-transform duration-300 group-hover:-translate-x-1.5"
                       strokeWidth={2.5}
                     />
                   </div>
@@ -533,22 +535,22 @@ function HomePage() {
           </motion.div>
 
           {isBrandsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-              {[0, 1].map((i) => (
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 mb-10 sm:mb-12">
+              {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-48 rounded-[2rem] bg-white/60 border border-white animate-pulse"
+                  className="h-32 sm:h-48 rounded-[1.5rem] sm:rounded-[2rem] bg-white/60 border border-white animate-pulse"
                 />
               ))}
             </div>
           ) : visibleBrands.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12 text-start">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 mb-10 sm:mb-12 text-start">
               {visibleBrands.map((brand, i) => (
                 <Link
                   key={brand.id}
                   to="/brands/$brandId"
                   params={{ brandId: brand.slug || brand.id }}
-                  className="block"
+                  className="block h-full"
                 >
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
@@ -556,33 +558,33 @@ function HomePage() {
                     whileTap={{ scale: 0.98 }}
                     viewport={{ once: true }}
                     transition={{ delay: i * 0.08, duration: 0.5 }}
-                    className="group relative bg-white/85 backdrop-blur-sm p-6 sm:p-8 rounded-[2rem] border border-white shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-1 overflow-hidden min-h-[190px] flex items-center"
+                    className="group relative h-full bg-white/85 backdrop-blur-sm p-4 sm:p-8 rounded-[1.5rem] sm:rounded-[2rem] border border-white shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-1 overflow-hidden min-h-0 sm:min-h-[190px] flex items-stretch sm:items-center"
                   >
-                    <div className="absolute inset-0 border-2 border-transparent group-hover:border-primary/20 rounded-[2rem] transition-colors duration-300 pointer-events-none" />
-                    <div className="flex flex-col items-start z-10 w-full relative">
-                      <div className="mb-4 flex items-center gap-3">
+                    <div className="absolute inset-0 border-2 border-transparent group-hover:border-primary/20 rounded-[1.5rem] sm:rounded-[2rem] transition-colors duration-300 pointer-events-none" />
+                    <div className="flex flex-col items-center text-center sm:items-start sm:text-start z-10 w-full relative">
+                      <div className="mb-3 sm:mb-4 flex items-center justify-center sm:justify-start gap-3 w-full">
                         {brand.logo ? (
                           <img
                             src={brand.logo}
                             alt={brand.name}
-                            className="h-12 w-auto max-w-[140px] object-contain rounded-xl bg-background px-3 py-1.5 border border-border"
+                            className="h-10 sm:h-12 w-auto max-w-[110px] sm:max-w-[140px] object-contain rounded-xl bg-background px-3 py-1.5 border border-border"
                             loading="lazy"
                           />
                         ) : (
-                          <div className="bg-background px-5 py-2.5 rounded-xl border border-border text-foreground font-bold tracking-wide text-lg md:text-xl group-hover:text-primary transition-colors shadow-sm inline-block">
+                          <div className="bg-background px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-xl border border-border text-foreground font-bold tracking-wide text-sm sm:text-lg md:text-xl group-hover:text-primary transition-colors shadow-sm inline-block max-w-full break-words">
                             {brand.name}
                           </div>
                         )}
                       </div>
                       {brand.shortDescription && (
-                        <p className="text-muted-foreground text-sm md:text-base font-medium mb-5 leading-relaxed max-w-md">
+                        <p className="text-muted-foreground text-xs sm:text-sm md:text-base font-medium mb-4 sm:mb-5 leading-relaxed max-w-md">
                           {brand.shortDescription}
                         </p>
                       )}
-                      <div className="flex items-center gap-2 text-primary font-bold text-sm md:text-base mt-auto">
+                      <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2 text-primary font-bold text-[11px] min-[360px]:text-xs sm:text-sm md:text-base mt-auto whitespace-nowrap">
                         <span>استكشفي المنتجات</span>
                         <ChevronLeft
-                          className="size-4 md:size-5 transition-transform duration-300 group-hover:-translate-x-2"
+                          className="size-3 min-[360px]:size-3.5 sm:size-4 md:size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-2"
                           strokeWidth={2.5}
                         />
                       </div>
